@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebLLM</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; background: #131920; color: #e2e8f0; }
+        #chat-box { border: 1px solid #334155; background: #1e293b; border-radius: 12px; padding: 1rem; height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
+        .msg { padding: 0.6rem 0.9rem; border-radius: 8px; max-width: 85%; line-height: 1.5; font-size: 0.95rem; }
+        .user { background: #2563eb; align-self: flex-end; color: white; }
+        .ai { background: #334155; align-self: flex-start; }
+        #input-container { display: flex; gap: 0.5rem; }
+        input { flex: 1; padding: 0.75rem; border: 1px solid #334155; background: #0f172a; color: white; border-radius: 8px; outline: none; }
+        button { padding: 0.75rem 1.5rem; background: #2563eb; border: none; color: white; border-radius: 8px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #1d4ed8; }
+        button:disabled, input:disabled { opacity: 0.4; cursor: not-allowed; }
+        #status-bar { font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.5rem; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <h2>Tiny LLM Chatbot</h2>
+    <div id="status-bar">Connecting to Hugging Face...</div>
+    <div id="chat-box"></div>
+    
+    <div id="input-container">
+        <input type="text" id="user-input" placeholder="Waiting for model..." disabled>
+        <button id="send-btn" disabled>Send</button>
+    </div>
+
+    <script type="module">
+        import { pipeline } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2/dist/transformers.min.js';
+
+        const statusBar = document.getElementById('status-bar');
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        
+        let generator = null;
+        const MODEL_NAME = 'onnx-community/Tiny-LLM-ONNX'; 
+
+        async function loadAI() {
+            try {
+                generator = await pipeline('text-generation', MODEL_NAME, {
+                    progress_callback: (progressData) => {
+                        if (progressData.status === 'progress') {
+                            statusBar.innerText = `Downloading Tiny-LLM: ${Math.round(progressData.progress)}%`;
+                        } else if (progressData.status === 'ready') {
+                            statusBar.innerText = 'Model loaded locally in your browser cache!';
+                        }
+                    }
+                });
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                userInput.placeholder = "Say something to the LLM...";
+            } catch (err) {
+                statusBar.innerText = `Error: ${err.message}`;
+                console.error(err);
+            }
+        }
+
+        async function handleChat() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            appendMessage(text, 'user');
+            userInput.value = '';
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+
+            const aiMessageId = appendMessage('Thinking...', 'ai');
+
+            try {
+                const response = await generator(text, { 
+                    max_new_tokens: 60,
+                    temperature: 0.6,
+                    do_sample: true
+                });
+                
+                document.getElementById(aiMessageId).innerText = response[0].generated_text;
+            } catch (e) {
+                document.getElementById(aiMessageId).innerText = `Generation Error: ${e.message}`;
+            }
+
+            userInput.disabled = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+
+        function appendMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            const uniqueId = 'msg-' + Math.random().toString(36).substring(2, 11);
+            msgDiv.id = uniqueId;
+            msgDiv.className = `msg ${sender}`;
+            msgDiv.innerText = text;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return uniqueId;
+        }
+
+        sendBtn.addEventListener('click', handleChat);
+        userInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') handleChat(); });
+
+        loadAI();
+    </script>
+</body>
+</html>
