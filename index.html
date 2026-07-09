@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WebLLM</title>
+    <title>24/7 Compact LLM Chat</title>
     <style>
         body { font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; background: #131920; color: #e2e8f0; }
         #chat-box { border: 1px solid #334155; background: #1e293b; border-radius: 12px; padding: 1rem; height: 400px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
@@ -20,7 +20,7 @@
 </head>
 <body>
 
-    <h2>Tiny LLM Chatbot</h2>
+    <h2>Compact LLM Chatbot</h2>
     <div id="status-bar">Connecting to Hugging Face...</div>
     <div id="chat-box"></div>
     
@@ -38,14 +38,15 @@
         const sendBtn = document.getElementById('send-btn');
         
         let generator = null;
-        const MODEL_NAME = 'onnx-community/Tiny-LLM-ONNX'; 
+        // Swapped to a verified, fully complete on-device model structure
+        const MODEL_NAME = 'Xenova/Qwen1.5-0.5B-Chat'; 
 
         async function loadAI() {
             try {
                 generator = await pipeline('text-generation', MODEL_NAME, {
                     progress_callback: (progressData) => {
                         if (progressData.status === 'progress') {
-                            statusBar.innerText = `Downloading Tiny-LLM: ${Math.round(progressData.progress)}%`;
+                            statusBar.innerText = `Downloading Model: ${Math.round(progressData.progress)}%`;
                         } else if (progressData.status === 'ready') {
                             statusBar.innerText = 'Model loaded locally in your browser cache!';
                         }
@@ -72,10 +73,14 @@
             const aiMessageId = appendMessage('Thinking...', 'ai');
 
             try {
-                const response = await generator(text, { 
-                    max_new_tokens: 60,
-                    temperature: 0.6,
-                    do_sample: true
+                // Formatting prompt to respect Qwen's optimal chat structure
+                const formattedPrompt = `<|im_start|>user\n${text}<|im_end|>\n<|im_start|>assistant\n`;
+                
+                const response = await generator(formattedPrompt, { 
+                    max_new_tokens: 80,
+                    temperature: 0.7,
+                    do_sample: true,
+                    return_full_text: false
                 });
                 
                 document.getElementById(aiMessageId).innerText = response[0].generated_text;
